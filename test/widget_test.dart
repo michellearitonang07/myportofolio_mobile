@@ -11,20 +11,39 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:myportofolio_mobile/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
+  testWidgets('MyPortfolio shows the owner identity and portfolio menus', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const MyApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.title, 'MyPortfolio');
+    expect(find.text('MyPortfolio'), findsOneWidget);
+    expect(find.text('2506656961'), findsOneWidget);
+    expect(find.text('Michelle Yuyun Margarethy Aritonang'), findsOneWidget);
+    expect(find.text('C'), findsOneWidget);
+    expect(find.text('Selamat datang di MyPortfolio Mobile!'), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+    for (final menu in [
+      'About',
+      'Education',
+      'Skills',
+      'Projects',
+      'Experience',
+    ]) {
+      expect(find.text(menu), findsOneWidget);
+    }
+  });
+
+  testWidgets('tapping a portfolio menu shows its SnackBar', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const MyApp());
+
+    await tester.tap(find.text('About'));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text('Kamu telah menekan tombol About!'), findsOneWidget);
   });
 }
