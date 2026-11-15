@@ -25,6 +25,12 @@ class MyHomePage extends StatelessWidget {
       icon: Icons.work,
       color: Color(0xFF6A1B9A),
     ),
+    ItemHomepage(
+      name: 'Tambah Proyek',
+      icon: Icons.add_circle,
+      color: Color(0xFF2E7D32),
+    ),
+    ItemHomepage(name: 'Logout', icon: Icons.logout, color: Color(0xFFC62828)),
   ];
 
   @override
@@ -45,21 +51,31 @@ class MyHomePage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: InfoCard(title: 'NPM', content: npm),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InfoCard(title: 'Name', content: nama),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: InfoCard(title: 'Class', content: kelas),
-                ),
-              ],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final infoCards = [
+                  InfoCard(title: 'NPM', content: npm),
+                  InfoCard(title: 'Name', content: nama),
+                  InfoCard(title: 'Class', content: kelas),
+                ];
+
+                if (constraints.maxWidth < 600) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: infoCards,
+                  );
+                }
+
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var index = 0; index < infoCards.length; index++) ...[
+                      if (index > 0) const SizedBox(width: 8),
+                      Expanded(child: infoCards[index]),
+                    ],
+                  ],
+                );
+              },
             ),
             const SizedBox(height: 24),
             const Text(
@@ -73,15 +89,16 @@ class MyHomePage extends StatelessWidget {
                 constraints: const BoxConstraints(maxWidth: 900),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
+                    final isMobile = constraints.maxWidth < 600;
                     return GridView.count(
                       primary: false,
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
                       padding: const EdgeInsets.all(8),
-                      crossAxisCount: 3,
+                      crossAxisCount: isMobile ? 2 : 3,
                       crossAxisSpacing: 10,
                       mainAxisSpacing: 10,
-                      childAspectRatio: constraints.maxWidth > 600 ? 1.6 : 1.1,
+                      childAspectRatio: isMobile ? 1.2 : 1.6,
                       children: items.map((item) => ItemCard(item)).toList(),
                     );
                   },
