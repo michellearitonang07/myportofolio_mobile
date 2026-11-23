@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/main.dart';
+import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 
@@ -11,6 +12,7 @@ const portfolioMenus = [
   'Projects',
   'Experience',
   'Tambah Proyek',
+  'Tambah Edukasi',
   'Logout',
 ];
 
@@ -52,7 +54,7 @@ void main() {
     await tester.pumpWidget(const MyApp());
 
     for (final menu in portfolioMenus.where(
-      (name) => name != 'Tambah Proyek',
+      (name) => name != 'Tambah Proyek' && name != 'Tambah Edukasi',
     )) {
       final menuFinder = find.text(menu);
       await tester.ensureVisible(menuFinder);
@@ -78,6 +80,7 @@ void main() {
     );
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Add Project'), findsOneWidget);
+    expect(find.text('Add Education'), findsOneWidget);
 
     await tester.tap(find.text('Add Project'));
     await tester.pumpAndSettle();
@@ -90,6 +93,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MyHomePage), findsOneWidget);
     expect(find.text('MyPortfolio'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add Education'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EducationFormPage), findsOneWidget);
+    expect(find.text('Tambah Edukasi'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Home'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MyHomePage), findsOneWidget);
   });
 
   testWidgets('Add Project card pushes the form and Back returns Home', (
@@ -111,6 +127,38 @@ void main() {
       find.text('Kamu telah menekan tombol Tambah Proyek!'),
       findsOneWidget,
     );
+
+    final navigator = tester.state<NavigatorState>(
+      find.byType(Navigator).first,
+    );
+    expect(navigator.canPop(), isTrue);
+    navigator.pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(MyHomePage), findsOneWidget);
+  });
+
+  testWidgets('Tambah Edukasi card pushes its form and Back returns Home', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(390, 1000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MyApp());
+
+    final addEducation = find.text('Tambah Edukasi');
+    await tester.ensureVisible(addEducation);
+    await tester.tap(addEducation);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EducationFormPage), findsOneWidget);
+    expect(
+      find.text('Kamu telah menekan tombol Tambah Edukasi!'),
+      findsOneWidget,
+    );
+    expect(find.text('Institusi Pendidikan'), findsOneWidget);
+    expect(find.text('Program Studi / Fakultas'), findsOneWidget);
+    expect(find.text('Jenjang / Gelar'), findsOneWidget);
+    expect(find.text('Periode Pendidikan'), findsOneWidget);
 
     final navigator = tester.state<NavigatorState>(
       find.byType(Navigator).first,
@@ -206,13 +254,106 @@ void main() {
     }
   });
 
-  testWidgets('form remains scrollable at narrow mobile sizes', (
+  testWidgets('education form rejects empty and whitespace required fields', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: EducationFormPage()));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Institusi pendidikan tidak boleh kosong!'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Program studi / fakultas tidak boleh kosong!'),
+      findsOneWidget,
+    );
+    expect(find.text('Jenjang / gelar tidak boleh kosong!'), findsOneWidget);
+    expect(find.text('Periode pendidikan tidak boleh kosong!'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), '   ');
+    await tester.enterText(fields.at(1), '\t ');
+    await tester.enterText(fields.at(2), ' \n ');
+    await tester.enterText(fields.at(3), '  ');
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Institusi pendidikan tidak boleh kosong!'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Program studi / fakultas tidak boleh kosong!'),
+      findsOneWidget,
+    );
+    expect(find.text('Jenjang / gelar tidak boleh kosong!'), findsOneWidget);
+    expect(find.text('Periode pendidikan tidak boleh kosong!'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
+  testWidgets('valid education shows all entered data in a dialog', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(const MaterialApp(home: EducationFormPage()));
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Universitas Indonesia');
+    await tester.enterText(
+      fields.at(1),
+      'Sistem Informasi, Fakultas Ilmu Komputer',
+    );
+    await tester.enterText(fields.at(2), 'Sarjana Sistem Informasi');
+    await tester.enterText(fields.at(3), '2025 — Sekarang');
+
+    await tester.ensureVisible(find.text('Simpan'));
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edukasi berhasil ditambahkan!'), findsOneWidget);
+    expect(
+      find.text('Institusi Pendidikan: Universitas Indonesia'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Program Studi / Fakultas: Sistem Informasi, Fakultas Ilmu Komputer',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Jenjang / Gelar: Sarjana Sistem Informasi'),
+      findsOneWidget,
+    );
+    expect(find.text('Periode Pendidikan: 2025 — Sekarang'), findsOneWidget);
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Universitas Indonesia'), findsOneWidget);
+  });
+
+  testWidgets('project and education forms scroll at narrow mobile sizes', (
     WidgetTester tester,
   ) async {
     for (final size in [const Size(320, 568), const Size(375, 667)]) {
       await tester.binding.setSurfaceSize(size);
-      await tester.pumpWidget(const MaterialApp(home: ProjectFormPage()));
+      await tester.pumpWidget(const MaterialApp(home: EducationFormPage()));
 
+      expect(find.byType(SingleChildScrollView), findsOneWidget);
+      await tester.ensureVisible(find.text('Simpan'));
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const MaterialApp(home: ProjectFormPage()));
       expect(find.byType(SingleChildScrollView), findsOneWidget);
       await tester.ensureVisible(find.text('Save'));
       expect(tester.takeException(), isNull);
