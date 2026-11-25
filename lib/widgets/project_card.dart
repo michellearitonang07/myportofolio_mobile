@@ -2,6 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
+import 'package:myportofolio_mobile/screens/project_list_screen.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
+import 'package:provider/provider.dart';
 
 class ItemCard extends StatelessWidget {
   const ItemCard(this.item, {super.key});
@@ -17,7 +21,7 @@ class ItemCard extends StatelessWidget {
       borderRadius: borderRadius,
       child: InkWell(
         borderRadius: borderRadius,
-        onTap: () {
+        onTap: () async {
           ScaffoldMessenger.of(context)
             ..hideCurrentSnackBar()
             ..showSnackBar(
@@ -26,21 +30,43 @@ class ItemCard extends StatelessWidget {
               ),
             );
 
-          if (item.name == 'Tambah Proyek') {
+          if (item.name == 'Projects') {
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (context) => const ProjectListScreen(),
+              ),
+            );
+          } else if (item.name == 'Tambah Proyek') {
+            if (!await ensureLoggedIn(context) || !context.mounted) return;
             Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
                 builder: (context) => const ProjectFormPage(),
               ),
             );
-          }
-          if (item.name == 'Tambah Edukasi') {
+          } else if (item.name == 'Tambah Edukasi') {
             Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
                 builder: (context) => const EducationFormPage(),
               ),
             );
+          } else if (item.name == 'Logout') {
+            final authState = context.read<AuthState>();
+            if (authState.isLoggedIn) {
+              try {
+                await authState.logout();
+              } catch (_) {
+                // The local token is cleared even if the request fails.
+              }
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context)
+                ..hideCurrentSnackBar()
+                ..showSnackBar(
+                  const SnackBar(content: Text('Logout berhasil.')),
+                );
+            }
           }
         },
         child: Padding(
