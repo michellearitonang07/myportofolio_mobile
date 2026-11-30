@@ -8,7 +8,7 @@ class AuthState extends ChangeNotifier {
   String? _token;
 
   String? get token => _token;
-  bool get isLoggedIn => _token != null;
+  bool get isLoggedIn => _token?.isNotEmpty ?? false;
 
   Future<void> login(String username, String password) async {
     _token = await _apiClient.obtainToken(username, password);
@@ -17,7 +17,7 @@ class AuthState extends ChangeNotifier {
 
   Future<void> logout() async {
     final current = _token;
-    if (current == null) return;
+    if (current == null || current.isEmpty) return;
 
     try {
       await _apiClient.logout(token: current);

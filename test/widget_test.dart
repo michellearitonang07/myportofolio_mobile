@@ -6,6 +6,9 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/main.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/experience_detail_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_form_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/login_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_detail_screen.dart';
@@ -98,6 +101,7 @@ void main() {
     for (final menu in portfolioMenus.where(
       (name) =>
           name != 'Projects' &&
+          name != 'Experience' &&
           name != 'Tambah Proyek' &&
           name != 'Tambah Edukasi',
     )) {
@@ -143,6 +147,268 @@ void main() {
     expect(find.text('Flutter, Django'), findsOneWidget);
     expect(find.text('https://example.com/project'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
+  });
+
+  testWidgets('Experience card opens a public list and complete detail view', (
+    WidgetTester tester,
+  ) async {
+    http.Request? listRequest;
+    final client = testApiClient((request) async {
+      listRequest = request;
+      return jsonResponse(200, [
+        {
+          'id': 'experience-1',
+          'title': 'Research Assistant',
+          'description': 'Supported a usability study.',
+          'category': 'research',
+          'category_label': 'Penelitian',
+          'thumbnail': null,
+          'started_at': '2025-01-02T03:04:05Z',
+          'ended_at': null,
+          'is_ongoing': true,
+          'star_count': 3,
+          'is_starred': false,
+          'starred_by_names': 'Ari, Bima',
+        },
+      ]);
+    });
+    await tester.pumpWidget(
+      testApp(home: const MyHomePage(), apiClient: client),
+    );
+
+    await tester.tap(find.text('Experience'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExperienceListScreen), findsOneWidget);
+    expect(find.text('Research Assistant'), findsOneWidget);
+    expect(listRequest?.method, 'GET');
+    expect(listRequest?.url.path, '/api/v1/experiences/');
+    expect(listRequest?.headers['authorization'], isNull);
+
+    await tester.tap(find.text('Research Assistant'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExperienceDetailScreen), findsOneWidget);
+    expect(find.text('Label kategori'), findsOneWidget);
+    expect(find.text('Penelitian'), findsOneWidget);
+    expect(find.text('Tidak tersedia'), findsNWidgets(2));
+    expect(find.text('Masih berlangsung'), findsOneWidget);
+    expect(find.text('Ya'), findsOneWidget);
+    expect(find.text('Jumlah bintang'), findsOneWidget);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('Pemberi bintang'), findsOneWidget);
+    expect(find.text('Ari, Bima'), findsOneWidget);
+  });
+
+  testWidgets('Experience drawer destination is public', (
+    WidgetTester tester,
+  ) async {
+    var listRequests = 0;
+    final client = testApiClient((request) async {
+      if (request.url.path == '/api/v1/experiences/') listRequests++;
+      return jsonResponse(200, []);
+    });
+    await tester.pumpWidget(
+      testApp(home: const MyHomePage(), apiClient: client),
+    );
+
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ListTile, 'Experience'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ExperienceListScreen), findsOneWidget);
+    expect(find.text('Belum ada Experience.'), findsOneWidget);
+    expect(listRequests, 1);
+  });
+
+  testWidgets('Experience form validates required title and description', (
+    WidgetTester tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(testApp(home: const ExperienceFormScreen()));
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Judul wajib diisi.'), findsOneWidget);
+    expect(find.text('Deskripsi wajib diisi.'), findsOneWidget);
+    expect(find.byType(LoginScreen), findsNothing);
+  });
+
+  testWidgets('Experience create logs in, posts, then refreshes the list', (
+    WidgetTester tester,
+  ) async {
+    var listRequests = 0;
+    http.Request? createRequest;
+    Map<String, dynamic>? createBody;
+    final client = testApiClient((request) async {
+      if (request.url.path.endsWith('/auth/token/')) {
+        return jsonResponse(200, {'token': 'experience-token'});
+      }
+      if (request.url.path == '/api/v1/experiences/' &&
+          request.method == 'GET') {
+        listRequests++;
+        return jsonResponse(
+          200,
+          listRequests == 1
+              ? []
+              : [
+                  {
+                    'id': 'experience-new',
+                    'title': 'UX Research Assistant',
+                    'description': 'Interviewed and tested with users.',
+                    'category': 'full-time',
+                    'category_label': 'Penuh waktu',
+                    'thumbnail': null,
+                    'started_at': '2026-11-30T03:04:05Z',
+                    'ended_at': null,
+                    'is_ongoing': true,
+                    'star_count': 0,
+                    'is_starred': false,
+                    'starred_by_names': '',
+                  },
+                ],
+        );
+      }
+      createRequest = request;
+      createBody = jsonDecode(request.body) as Map<String, dynamic>;
+      return jsonResponse(201, {
+        'id': 'experience-new',
+        ...createBody!,
+        'category_label': 'Penuh waktu',
+        'started_at': '2026-11-30T03:04:05Z',
+        'is_ongoing': true,
+        'star_count': 0,
+        'is_starred': false,
+        'starred_by_names': '',
+      });
+    });
+    await tester.binding.setSurfaceSize(const Size(390, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      testApp(home: const MyHomePage(), apiClient: client),
+    );
+
+    await tester.tap(find.text('Experience'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Tambah Experience'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LoginScreen), findsOneWidget);
+
+    final loginFields = find.descendant(
+      of: find.byType(LoginScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(loginFields.at(0), 'student');
+    await tester.enterText(loginFields.at(1), 'password');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExperienceFormScreen), findsOneWidget);
+
+    final formFields = find.byType(TextFormField);
+    await tester.enterText(formFields.at(0), 'UX Research Assistant');
+    await tester.enterText(
+      formFields.at(1),
+      'Interviewed and tested with users.',
+    );
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Experience berhasil disimpan'), findsOneWidget);
+    expect(createRequest?.method, 'POST');
+    expect(createRequest?.url.path, '/api/v1/experiences/');
+    expect(createRequest?.headers['authorization'], 'Token experience-token');
+    expect(createBody, {
+      'title': 'UX Research Assistant',
+      'description': 'Interviewed and tested with users.',
+      'category': 'full-time',
+      'thumbnail': null,
+      'ended_at': null,
+    });
+
+    await tester.tap(find.text('Kembali ke daftar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExperienceListScreen), findsOneWidget);
+    expect(find.text('UX Research Assistant'), findsOneWidget);
+    expect(listRequests, 2);
+  });
+
+  testWidgets('expired Experience token can be renewed and submitted again', (
+    WidgetTester tester,
+  ) async {
+    var createRequests = 0;
+    var logoutRequests = 0;
+    final client = testApiClient((request) async {
+      if (request.url.path.endsWith('/auth/logout/')) {
+        logoutRequests++;
+        return jsonResponse(403, {'detail': 'Invalid token.'});
+      }
+      if (request.url.path.endsWith('/auth/token/')) {
+        return jsonResponse(200, {'token': 'renewed-experience-token'});
+      }
+      if (request.method == 'GET') return jsonResponse(200, []);
+      createRequests++;
+      if (createRequests == 1) {
+        return jsonResponse(401, {'detail': 'Invalid token.'});
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      return jsonResponse(201, {
+        'id': 'experience-after-renewal',
+        ...body,
+        'category_label': 'Penuh waktu',
+        'started_at': '2026-11-30T03:04:05Z',
+        'is_ongoing': true,
+        'star_count': 0,
+        'is_starred': false,
+        'starred_by_names': '',
+      });
+    });
+    final app = testApp(
+      home: const ExperienceListScreen(),
+      apiClient: client,
+      initialToken: 'expired-experience-token',
+    );
+    await tester.binding.setSurfaceSize(const Size(390, 850));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(app);
+    final authState = tester
+        .element(find.byType(ExperienceListScreen))
+        .read<AuthState>();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Tambah Experience'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'UX Research Assistant');
+    await tester.enterText(fields.at(1), 'Interviewed and tested with users.');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(authState.token, isNull);
+    expect(createRequests, 1);
+    expect(logoutRequests, 1);
+
+    final loginFields = find.descendant(
+      of: find.byType(LoginScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(loginFields.at(0), 'student');
+    await tester.enterText(loginFields.at(1), 'password');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ExperienceFormScreen), findsOneWidget);
+    expect(authState.token, 'renewed-experience-token');
+    expect(createRequests, 1);
+    expect(
+      find.text('Sesi berakhir. Silakan masuk kembali sebelum mencoba.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(createRequests, 2);
+    expect(find.text('Experience berhasil disimpan'), findsOneWidget);
   });
 
   testWidgets('empty project list has a pull-to-refresh empty state', (
@@ -337,6 +603,64 @@ void main() {
     )) {
       expect(field.controller.text, isEmpty);
     }
+  });
+
+  testWidgets('expired project token clears session and requests login', (
+    WidgetTester tester,
+  ) async {
+    var createRequests = 0;
+    var logoutRequests = 0;
+    final client = testApiClient((request) async {
+      if (request.url.path.endsWith('/auth/logout/')) {
+        logoutRequests++;
+        return jsonResponse(403, {'detail': 'Invalid token.'});
+      }
+      if (request.url.path.endsWith('/auth/token/')) {
+        return jsonResponse(200, {'token': 'renewed-token'});
+      }
+      createRequests++;
+      return jsonResponse(401, {'detail': 'Invalid token.'});
+    });
+    await tester.pumpWidget(
+      testApp(
+        home: const ProjectFormPage(),
+        apiClient: client,
+        initialToken: 'expired-token',
+      ),
+    );
+    final authState = tester
+        .element(find.byType(ProjectFormPage))
+        .read<AuthState>();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Portfolio App');
+    await tester.enterText(fields.at(1), 'A personal project portfolio.');
+    await tester.enterText(fields.at(2), 'Flutter, Django');
+    await tester.enterText(fields.at(3), 'https://example.com/project');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(authState.token, isNull);
+    expect(createRequests, 1);
+    expect(logoutRequests, 1);
+
+    final loginFields = find.descendant(
+      of: find.byType(LoginScreen),
+      matching: find.byType(TextFormField),
+    );
+    await tester.enterText(loginFields.at(0), 'student');
+    await tester.enterText(loginFields.at(1), 'password');
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Login'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(LoginScreen), findsNothing);
+    expect(authState.token, 'renewed-token');
+    expect(
+      find.text('Session expired. Log in and try submitting again.'),
+      findsOneWidget,
+    );
+    expect(createRequests, 1);
   });
 
   testWidgets('education form rejects empty and whitespace required fields', (

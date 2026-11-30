@@ -110,11 +110,11 @@ class _ProjectFormPageState extends State<ProjectFormPage> {
           ),
         );
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to create project (${error.statusCode}).'),
-          ),
-        );
+        final message = error.statusCode == 403
+            ? 'You do not have permission to create projects.'
+            : error.message;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(message)));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);

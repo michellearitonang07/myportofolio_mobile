@@ -1,9 +1,12 @@
+[![CI](https://github.com/michellearitonang07/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/michellearitonang07/myportofolio_mobile/actions/workflows/main.yaml)
+
 # MyPortfolio Mobile
 
 Aplikasi Flutter sederhana untuk menampilkan identitas dan menu portofolio
 Michelle Yuyun Margarethy Aritonang. Proyek ini melanjutkan ekosistem portofolio
-pribadi yang sebelumnya dibuat untuk web Django. Aplikasi mobile ini merupakan
-proyek Flutter terpisah dan belum terhubung ke API Django.
+pribadi yang sebelumnya dibuat untuk web Django. Aplikasi Flutter terhubung ke
+DRF untuk fitur Projects dan Experience, dengan autentikasi token dari Tutorial
+10. Form Education tetap menjadi form lokal dan tidak dipetakan ke Experience.
 
 ## Identitas
 
@@ -19,27 +22,45 @@ proyek Flutter terpisah dan belum terhubung ke API Django.
 - Delapan `ItemCard` berwarna berbeda: About, Education, Skills, Projects,
   Experience, Tambah Proyek, Tambah Edukasi, dan Logout.
 - Form tambah proyek dan edukasi dengan validasi serta ringkasan pada dialog.
-- Drawer bersama untuk navigasi Home, Add Project, dan Add Education.
+- Drawer bersama untuk navigasi Home, Add Project, Experience, dan Add Education.
+- Daftar Projects dan Experience publik, detail Experience, pembuatan Project
+  dan Experience dengan token, login, dan logout.
 - Setiap menu menampilkan `SnackBar` dengan nama tombol yang ditekan.
 - Layout menyesuaikan lebar layar dan halaman dapat digulir pada layar kecil.
 
-Tambah Proyek dan Logout merupakan demonstrasi interaksi sesuai cakupan tugas;
-keduanya belum membuat atau menghapus data dan tidak menjalankan autentikasi.
+Form Education mempertahankan validasi Tugas 8 dan menampilkan ringkasan lokal.
+Form itu tidak menyimpan Education ke Django. Form Experience adalah layar baru
+untuk Assignment 9 yang mengikuti field writable ExperienceSerializer.
 
 ## Struktur utama
 
 ```text
 lib/
   main.dart                 # Bootstrap, MyApp, MaterialApp, dan tema aplikasi
+  config.dart               # API_BASE_URL untuk backend Django REST Framework
+  models/
+    project.dart            # Model JSON Projects
+    experience.dart         # Model JSON ExperienceSerializer
+  services/
+    api_client.dart         # GET/POST Projects dan Experience, login, logout
+    auth_state.dart         # Status sesi token dalam memori
   screens/
     menu.dart               # MyHomePage, data ItemHomepage, dan InfoCard
     project_form.dart       # Form proyek dari Tutorial 09
+    project_list_screen.dart # Daftar Projects dari API
+    project_detail_screen.dart # Detail Project
+    experience_list_screen.dart # Daftar Experience dari API
+    experience_detail_screen.dart # Detail seluruh field ExperienceSerializer
+    experience_form_screen.dart # Form Assignment 9 untuk membuat Experience
+    login_screen.dart       # Login token
     education_form.dart     # Form edukasi untuk Tugas 8
   widgets/
     left_drawer.dart        # Drawer bersama antarhalaman
     project_card.dart       # ItemCard dan navigasi kartu
 test/
   widget_test.dart
+  models/                   # Tes parsing/serialisasi model
+  services/                 # Tes ApiClient dan AuthState
 ```
 
 `main.dart` memanggil `runApp(const MyApp())` dan mengatur judul, tema Material
@@ -54,15 +75,18 @@ Pastikan Flutter SDK tersedia, lalu dari root proyek jalankan:
 
 ```bash
 flutter pub get
-flutter run -d chrome
+dart run build_runner build --delete-conflicting-outputs
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
 ```
 
-Untuk Android, sambungkan perangkat atau jalankan emulator, lihat ID yang
-tersedia dengan `flutter devices`, lalu jalankan:
+Untuk Android emulator, jalankan:
 
 ```bash
-flutter run -d <device-id>
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
+
+Jika memakai perangkat fisik, ganti `API_BASE_URL` dengan alamat backend lokal
+yang dapat dijangkau perangkat tersebut.
 
 Pemeriksaan kode dan widget tests:
 
@@ -292,3 +316,98 @@ Verifikasi yang telah dijalankan pada proyek ini:
   manual masih perlu dilakukan.
 - Form edukasi didasarkan pada informasi statis di template Django karena tidak
   ditemukan model database Education. Proyek Django tidak diubah.
+
+### Assignment 9
+
+#### Status implementasi
+
+Tutorial 10 tetap menyediakan integrasi Projects, login token, logout, dan
+penanganan sesi. Untuk Assignment 9, aplikasi mengambil Experience dari endpoint
+DRF yang sudah ada, membuka halaman detail lengkap, dan menyediakan form baru
+untuk membuat Experience. `ExperienceFormScreen` mengikuti field writable
+`ExperienceSerializer`: `title`, `description`, `category`, `thumbnail`, dan
+`ended_at`. ID, waktu mulai, label kategori, dan nilai bintang dibaca dari API
+dan tidak dikirim saat POST.
+
+Form `EducationFormPage` dari Assignment 8 tetap tidak berubah dan tetap lokal.
+Form Experience ini merupakan layar baru untuk Assignment 9 berdasarkan
+serializer Django; ia bukan perubahan atau pemetaan form Education. GET daftar
+Experience bersifat publik. `TokenAuthentication` ditambahkan pada view daftar/
+buat Experience dengan tetap mempertahankan `SessionAuthentication` dan
+permission yang sudah ada: POST hanya diterima dari superuser pemilik portofolio.
+Endpoint detail dan bintang Experience tidak diubah.
+
+Repo Django: [myportofolio](https://github.com/michellearitonang07/myportofolio).
+Konfigurasi Django menyebut host `michelle-yuyun-myportofolio.pbp.cs.ui.ac.id`;
+status aktifnya belum diverifikasi pada sesi ini.
+
+#### Setup Flutter dan API lokal
+
+```bash
+flutter pub get
+dart run build_runner build --delete-conflicting-outputs
+flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+```
+
+Untuk Android emulator:
+
+```bash
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+#### Pertanyaan reflektif
+
+1. `@JsonSerializable(fieldRename: FieldRename.snake)` memetakan properti Dart
+   seperti `categoryLabel` dan `startedAt` ke key `category_label` dan
+   `started_at` pada `ExperienceSerializer`. Field yang hanya dibaca, seperti
+   `id`, `categoryLabel`, dan data bintang, memakai `includeToJson: false` agar
+   POST hanya mengirim nilai yang dapat ditulis. `Project` menggunakan pola yang
+   sama untuk `tech_stack` dan ID server.
+2. `ExperienceListScreen` membuat Future di `initState()` supaya rebuild tidak
+   memulai request baru. Future baru hanya dibuat saat pengguna menyegarkan
+   daftar atau setelah form berhasil membuat entri. `ApiException` membawa
+   status dan pesan kegagalan, sehingga layar dapat membedakan error dari daftar
+   kosong dan menawarkan percobaan ulang.
+3. `SessionAuthentication` memakai sesi/cookie dan tetap tersedia untuk website
+   Django. `TokenAuthentication` membaca header `Authorization: Token <key>`
+   yang dikirim Flutter. Untuk Assignment 9, token ditambahkan hanya pada view
+   daftar/buat Experience; GET tetap publik dan aturan izin POST tetap berlaku.
+4. Job `build` memakai `very_good_workflows` untuk menjalankan setup code
+   generation, pemeriksaan format, analisis, dan tes dengan batas coverage nol.
+   Job `build_apk` menunggu `build`, lalu menyiapkan Flutter stable, menjalankan
+   code generation, membangun APK release, dan mengunggah artifact
+   `app-release-apk`. File `.g.dart` diabaikan Git karena dibuat otomatis; CI
+   menghasilkan ulang file tersebut sebelum analisis dan build. Status run
+   GitHub remote belum diverifikasi untuk perubahan lokal ini.
+
+#### AI Disclosure Assignment 9
+
+ChatGPT membantu menyusun checklist dari instruksi tugas. Codex memeriksa commit
+Assignment 8 dan Assignment 6, lalu mencocokkan form Assignment 8, model, route,
+permission, dan `ExperienceSerializer` yang benar-benar tersedia. Atas arahan
+Assignment 9, Codex membuat layar Experience terpisah dan perubahan minimal pada
+autentikasi endpoint Experience. Codex juga menulis tes model/API/widget dan
+memperbarui README. Field dan URL tidak ditebak; field form mengikuti serializer.
+Form Education tidak dipetakan ke Experience. Pemeriksaan lokal meliputi kode,
+tes, analyzer, dan build APK. Deployment aktif, pemeriksaan visual di perangkat,
+dan run GitHub Actions remote belum diverifikasi.
+
+#### Verifikasi lokal
+
+- `flutter pub get` — berhasil.
+- `dart run build_runner build --delete-conflicting-outputs` — berhasil; model
+  Experience menghasilkan kode JSON. Versi build runner yang terpasang memberi
+  peringatan bahwa opsi `--delete-conflicting-outputs` diabaikan.
+- `dart format lib test` dan pemeriksaan `--set-exit-if-changed` — berhasil.
+- `flutter analyze` — berhasil, tanpa isu.
+- `flutter test` — berhasil; 34 tes lulus, termasuk parse/serialize Experience,
+  GET publik, detail, validasi form, login, POST token, refresh daftar, serta
+  pemulihan sesi setelah respons 401.
+- `flutter build apk --release` — berhasil; APK release berukuran 51,7 MB di
+  `build/app/outputs/flutter-apk/app-release.apk`.
+- `python manage.py test main` — berhasil; 95 tes lulus, 19 dilewati, dan
+  pemeriksaan sistem Django tidak menemukan isu.
+
+Tes API dan Flutter memakai klien/mock lokal; belum ada permintaan ke deployment
+aktif dan integrasi end-to-end belum diverifikasi. GitHub Actions remote juga
+belum dijalankan untuk perubahan lokal ini.

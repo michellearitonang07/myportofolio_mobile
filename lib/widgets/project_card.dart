@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
 import 'package:myportofolio_mobile/screens/project_form.dart';
 import 'package:myportofolio_mobile/screens/project_list_screen.dart';
@@ -30,7 +31,14 @@ class ItemCard extends StatelessWidget {
               ),
             );
 
-          if (item.name == 'Projects') {
+          if (item.name == 'Experience') {
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (context) => const ExperienceListScreen(),
+              ),
+            );
+          } else if (item.name == 'Projects') {
             Navigator.push<void>(
               context,
               MaterialPageRoute<void>(
